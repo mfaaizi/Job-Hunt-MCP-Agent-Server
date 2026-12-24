@@ -1,5 +1,5 @@
 """
-MCP tools: search_jobs, get_job_details, list_saved_jobs
+MCP tools: search_jobs, search_us_jobs, get_job_details, list_saved_jobs
 Integrates with OpenWeb Ninja's JSearch API: https://api.openwebninja.com/jsearch/search-v2
 """
 import json
@@ -143,18 +143,88 @@ def search_jobs(
             f"Full response: {str(payload)[:1000]}"
         )
 
+    return _save_jobs(query, [_map_job_payload(job) for job in jobs_data
+                              if isinstance(job, dict) and job.get("job_id")], len(jobs_data))
+
+
+@mcp.tool()
+def search_us_jobs(title: str, city: Optional[str] = None, remote_only: bool = False) -> dict:
+    """Search The Jobs API for a US title and save up to 25 listings locally.
+
+    Use a plain title such as "Engineer" and a separate optional US city.
+    Demo mode searches a daily US sample without credentials. Only use this
+    tool when the user requests it. Account mode uses the user's plan.
+    """
+    if not title.strip():
+        raise ValueError("Provide a job title.")
+    params = {"title": title.strip(), "limit": "25"}
+    city = normalize_optional_str(city)
+    if city:
+        params["city"] = city.strip()
+    if remote_only:
+        params["remote"] = "true"
+
+    headers = {}
+    mode = settings.THEJOBSAPI_MODE
+    if mode == "demo":
+        path = "demo/jobs"
+    elif mode == "account":
+        if not settings.THEJOBSAPI_KEY.strip():
+            raise RuntimeError("Set THEJOBSAPI_KEY in .env for account searches.")
+        headers["Authorization"] = f"Bearer {settings.THEJOBSAPI_KEY.strip()}"
+        params.update(country="US", description="text")
+        path = "jobs"
+    else:
+        raise ValueError("THEJOBSAPI_MODE must be demo or account.")
+
+    response = httpx.get(f"https://api.thejobsapi.com/v1/{path}",
+                         params=params, headers=headers, timeout=30.0)
+    response.raise_for_status()
+    payload = response.json()
+    if not isinstance(payload, dict) or not isinstance(payload.get("jobs"), list):
+        raise RuntimeError("Expected a jobs list from The Jobs API.")
+
+    rows = []
+    for job in payload["jobs"]:
+        if not isinstance(job, dict) or not job.get("id") or not job.get("title"):
+            continue
+        labels = [loc["label"] for loc in job.get("locations") or []
+                  if isinstance(loc, dict) and loc.get("label")]
+        # The local salary fields have no period. Keep non-annual pay in raw_json.
+        salary = job.get("salary") or {}
+        if salary.get("period") != "YEAR":
+            salary = {}
+        rows.append({
+            "external_job_id": f"thejobsapi:{job['id']}",
+            "title": job["title"],
+            "company": job.get("organization") or "Unknown",
+            "location": "; ".join(labels) or None,
+            "employment_type": ", ".join(job.get("employment_types") or []) or None,
+            "is_remote": job.get("remote"),
+            "description": job.get("description_text") or "",
+            "apply_link": job.get("apply_url") or job.get("url"),
+            "source": job.get("source") or "The Jobs API",
+            "salary_min": salary.get("min"),
+            "salary_max": salary.get("max"),
+            "salary_currency": salary.get("currency"),
+            "posted_at": job.get("posted_at"),
+            "raw_json": json.dumps(job),
+        })
+
+    result = _save_jobs(title, rows, len(payload["jobs"]))
+    result["mode"] = mode
+    if mode == "demo":
+        result["sample"] = payload.get("sample")
+    return result
+
+
+def _save_jobs(query: str, rows: list[dict], total_found: int) -> dict:
     saved = []
     skipped_existing = 0
 
     with get_session() as session:
-        for job_payload in jobs_data:
-            if not isinstance(job_payload, dict):
-                continue  # skip malformed entries rather than crash the whole search
-
-            external_id = job_payload.get("job_id")
-            if not external_id:
-                continue
-
+        for row in rows:
+            external_id = row["external_job_id"]
             existing = session.exec(
                 select(Job).where(Job.external_job_id == external_id)
             ).first()
@@ -162,7 +232,7 @@ def search_jobs(
                 skipped_existing += 1
                 continue
 
-            job = Job(**_map_job_payload(job_payload))
+            job = Job(**row)
             session.add(job)
             session.flush()  # populate job.id before we read it below
             saved.append({
@@ -175,7 +245,7 @@ def search_jobs(
 
     return {
         "query": query,
-        "total_found": len(jobs_data),
+        "total_found": total_found,
         "newly_saved": len(saved),
         "already_in_database": skipped_existing,
         "jobs": saved,
@@ -186,7 +256,7 @@ def search_jobs(
 def get_job_details(job_id: int) -> dict:
     """
     Retrieve full details for a previously saved job by its local database id
-    (the "id" field returned from search_jobs — not JSearch's own job_id string).
+    (the "id" field returned by either search tool).
 
     Args:
         job_id: The local database id of the job.

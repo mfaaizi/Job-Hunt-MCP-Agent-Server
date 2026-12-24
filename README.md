@@ -140,7 +140,7 @@ flowchart TB
 
     subgraph Server["job-agent MCP Server (this repo)"]
         direction TB
-        MCP["FastMCP Server<br/><i>stdio transport · 14 tools</i>"]
+        MCP["FastMCP Server<br/><i>stdio transport · 15 agent tools + ping</i>"]
 
         subgraph Agents["Specialized Agents"]
             direction LR
@@ -240,9 +240,14 @@ Ollama doesn't natively speak MCP.
 </tr>
 
 <tr>
-<td rowspan="3">🔍 <b>Job Search</b></td>
+<td rowspan="4">🔍 <b>Job Search</b></td>
 <td><code>search_jobs</code></td>
 <td>Query JSearch (LinkedIn/Indeed/Glassdoor/etc.), dedupe, save locally</td>
+</tr>
+
+<tr>
+<td><code>search_us_jobs</code></td>
+<td>Search a US title and optional city through The Jobs API and save locally</td>
 </tr>
 
 <tr>
@@ -382,7 +387,7 @@ job-agent-mcp/
     └── tools/                # MCP tool definitions (the public interface)
         ├── resume_extractor.py  # PDF/DOCX text + hyperlink extraction
         ├── resume_parser.py     # parse_resume, get_parsed_resume, list_resumes
-        ├── job_search.py        # search_jobs, get_job_details, list_saved_jobs
+        ├── job_search.py        # search_jobs, search_us_jobs, get_job_details, list_saved_jobs
         ├── matcher_tool.py      # match_job_to_profile, rank_jobs
         ├── writer_tool.py       # tailor_resume, generate_cover_letter
         └── pipeline_tool.py     # log_application, get_application_status, list_pipeline
@@ -396,7 +401,7 @@ job-agent-mcp/
 
 * Python 3.10+
 * [Ollama](https://ollama.com) installed and running
-* A free [JSearch API key](https://app.openwebninja.com/api/jsearch) (200 requests/month on the free tier)
+* For `search_jobs`, a free [JSearch API key](https://app.openwebninja.com/api/jsearch) (200 requests/month on the free tier)
 
 ---
 
@@ -483,6 +488,24 @@ and connects to your MCP server while proxying to Ollama.
 ---
 
 # 💬 Usage
+
+### Optional US job search
+
+Use `search_jobs` for JSearch and international searches. For a US title,
+ask for `search_us_jobs` from The [Jobs API](https://thejobsapi.com/).
+
+**Try with free sample jobs.** Ask “Use search_us_jobs for Technician in
+Mears, Michigan” with `title="Technician"` and `city="Mears"`. The default
+`demo` mode searches a shared sample of 500 US jobs refreshed daily at
+midnight UTC. It needs no login or key. A sample can have no matches.
+
+**Connect your account.** Set `THEJOBSAPI_MODE=account` and
+`THEJOBSAPI_KEY` in `.env`, then restart the server. A
+[free 14-day trial](https://thejobsapi.com/sign-up) is available.
+Each account search uses one request and up to 25 job records.
+Both modes save new postings locally, so repeating a search skips known IDs.
+
+### Bridge example
 
 Talk to it via the bridge's chat endpoint:
 

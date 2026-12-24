@@ -16,6 +16,10 @@ class Settings:
     JSEARCH_API_KEY: str = os.getenv("JSEARCH_API_KEY", "")
     JSEARCH_BASE_URL: str = os.getenv("JSEARCH_BASE_URL", "https://api.openwebninja.com/jsearch")
 
+    # The Jobs API only uses a key when explicitly switched to account mode.
+    THEJOBSAPI_MODE: str = os.getenv("THEJOBSAPI_MODE", "demo")
+    THEJOBSAPI_KEY: str = os.getenv("THEJOBSAPI_KEY", "")
+
     # Ollama
     OLLAMA_HOST: str = os.getenv("OLLAMA_HOST", "http://localhost:11434")
     OLLAMA_MODEL: str = os.getenv("OLLAMA_MODEL", "llama3.1")

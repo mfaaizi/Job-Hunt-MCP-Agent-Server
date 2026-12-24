@@ -2,7 +2,7 @@
 SQLModel table definitions for the job-agent pipeline.
 
 Three tables:
-- Job: raw job postings pulled from JSearch, deduped by external job_id
+- Job: raw job postings from search providers, deduped by external job_id
 - Match: score linking a resume_id <-> job_id, produced by the matcher agent
 - Application: pipeline tracking (status, tailored materials, timestamps)
 """
@@ -28,11 +28,11 @@ class ApplicationStatus(str, Enum):
 
 
 class Job(SQLModel, table=True):
-    """A single job posting, as returned by JSearch. Deduped on external_job_id."""
+    """A single job posting, from a search provider. Deduped on external_job_id."""
 
     id: Optional[int] = Field(default=None, primary_key=True)
 
-    # JSearch's own job id — used to dedupe re-fetched search results
+    # Preserve JSearch IDs and namespace The Jobs API IDs to avoid collisions.
     external_job_id: str = Field(index=True, unique=True)
 
     title: str
@@ -52,7 +52,7 @@ class Job(SQLModel, table=True):
     posted_at: Optional[str] = None  # kept as free text — source formats vary
     fetched_at: datetime = Field(default_factory=_utcnow)
 
-    # Raw JSearch payload, stringified, in case we need fields we didn't model explicitly
+    # Raw provider payload, stringified, in case we need fields we didn't model explicitly
     raw_json: Optional[str] = None
 
 
