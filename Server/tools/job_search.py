@@ -204,8 +204,8 @@ def search_us_jobs(title: str, city: Optional[str] = None, remote_only: bool = F
             "description": job.get("description_text") or "",
             "apply_link": job.get("apply_url") or job.get("url"),
             "source": job.get("source") or "The Jobs API",
-            "salary_min": salary.get("min"),
-            "salary_max": salary.get("max"),
+            "salary_min": salary.get("min") or None,
+            "salary_max": salary.get("max") or None,
             "salary_currency": salary.get("currency"),
             "posted_at": job.get("posted_at"),
             "raw_json": json.dumps(job),
@@ -269,7 +269,7 @@ def get_job_details(job_id: int) -> dict:
         if not job:
             raise ValueError(f"No job found with id={job_id}. Run search_jobs first.")
 
-        return {
+        details = {
             "id": job.id,
             "title": job.title,
             "company": job.company,
@@ -285,6 +285,11 @@ def get_job_details(job_id: int) -> dict:
             "posted_at": job.posted_at,
             "fetched_at": job.fetched_at.isoformat(),
         }
+        if job.external_job_id.startswith("thejobsapi:") and job.raw_json:
+            pay = json.loads(job.raw_json).get("salary")
+            if pay:
+                details["posted_salary"] = {**pay, "min": pay.get("min") or None, "max": pay.get("max") or None}
+        return details
 
 
 @mcp.tool()

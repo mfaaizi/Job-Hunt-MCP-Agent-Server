@@ -493,6 +493,8 @@ and connects to your MCP server while proxying to Ollama.
 
 Use `search_jobs` for JSearch and international searches. For a US title,
 ask for `search_us_jobs` from The [Jobs API](https://thejobsapi.com/).
+`get_job_details` returns the original pay period in `posted_salary`.
+Only annual amounts populate `salary_min` and `salary_max` for this source.
 
 **Try with free sample jobs.** Ask “Use search_us_jobs for Technician in
 Mears, Michigan” with `title="Technician"` and `city="Mears"`. The default

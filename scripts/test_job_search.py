@@ -31,6 +31,16 @@ class JobSearchTests(unittest.TestCase):
         stack.enter_context(patch.object(settings, "THEJOBSAPI_KEY", "test-key"))
         stack.enter_context(patch.object(settings, "THEJOBSAPI_MODE", "demo"))
 
+    def test_weekly_ceiling_stays_out_of_annual_fields(self):
+        self.get.return_value = response({"jobs": [{
+            "id": 7, "title": "Engineer",
+            "salary": {"min": 0, "max": 1500, "period": "WEEK", "currency": "USD"},
+        }]})
+        job = get_job_details(search_us_jobs("Engineer")["jobs"][0]["id"])
+        self.assertIsNone(job["salary_min"])
+        self.assertIsNone(job["salary_max"])
+        self.assertEqual(job["posted_salary"], {"min": None, "max": 1500, "period": "WEEK", "currency": "USD"})
+
     def test_demo_dedupes_without_colliding_with_jsearch(self):
         with patch.object(settings, "JSEARCH_API_KEY", "jsearch-key"):
             self.get.return_value = response({"data": {"jobs": [{"job_id": "1", "job_title": "Nurse"}]}})
